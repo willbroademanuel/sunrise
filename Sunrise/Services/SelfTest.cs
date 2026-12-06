@@ -1,3 +1,4 @@
+﻿using NAudio.Wave;
 using System.Diagnostics;
 using System.IO;
 using Sunrise.Model;
@@ -90,6 +91,17 @@ internal static class SelfTest
         return 0;
     }
 
+    /// <summary>Plays a short 1 kHz beep without waiting for it (for the pause sync check).</summary>
+    static void Beep()
+    {
+        var tone = new NAudio.Wave.SampleProviders.SignalGenerator(48000, 2) { Frequency = 1000, Gain = 0.3 }
+            .Take(TimeSpan.FromMilliseconds(250));
+        var output = new NAudio.Wave.WaveOutEvent();
+        output.Init(tone);
+        output.PlaybackStopped += (_, _) => output.Dispose();
+        output.Play();
+    }
+
     public static async Task<int> RunAsync(string folder, double seconds, int fps)
     {
         Directory.CreateDirectory(folder);
@@ -123,7 +135,27 @@ internal static class SelfTest
             var sw = Stopwatch.StartNew();
             rec.Start();
             L($"started in {sw.ElapsedMilliseconds} ms");
-            await Task.Delay(TimeSpan.FromSeconds(seconds));
+            if (double.TryParse(Environment.GetEnvironmentVariable("BR_PAUSE"), System.Globalization.NumberStyles.Float,
+                                System.Globalization.CultureInfo.InvariantCulture, out double pause) && pause > 0)
+            {
+                // record a third, pause, record the rest: the video and audio should come out `pause` seconds shorter.
+                // Beeps 1 s before the pause, mid-pause and 1 s after resuming check the system audio stays in sync:
+                // only the first and last may be in system.wav, at recording times third-1 and third+1.
+                double third = seconds / 3;
+                await Task.Delay(TimeSpan.FromSeconds(third - 1));
+                Beep();
+                await Task.Delay(TimeSpan.FromSeconds(1));
+                rec.Pause();
+                await Task.Delay(TimeSpan.FromSeconds(pause / 2));
+                Beep();
+                await Task.Delay(TimeSpan.FromSeconds(pause / 2));
+                rec.Resume();
+                await Task.Delay(TimeSpan.FromSeconds(1));
+                Beep();
+                await Task.Delay(TimeSpan.FromSeconds(seconds - third - 1));
+                L($"paused {pause:0.0}s after {third:0.0}s; expect duration ~{seconds:0.0}s, beeps at {third - 1:0.0}s and {third + 1:0.0}s only");
+            }
+            else await Task.Delay(TimeSpan.FromSeconds(seconds));
             sw.Restart();
             var s = rec.Stop();
             System.Windows.Media.CompositionTarget.Rendering -= tick;
@@ -135,6 +167,7 @@ internal static class SelfTest
                 using (var mic = new NAudio.Wave.WaveFileReader(s.MicPath))
                     L($"mic: {mic.TotalTime.TotalSeconds:0.000}s offset={s.MicOffset:0.000}s (video {s.Duration:0.000}s) {rec.MicStats}");
             if (rec.AudioWarning != null) L("audio warning: " + rec.AudioWarning.Replace('\n', ' '));
+            if (s.Edit.Splits.Count > 0) L("pause splits at " + string.Join(", ", s.Edit.Splits.Select(t => t.ToString("0.000"))));
             L($"real clicks={s.Clicks.Count} keys={s.Keys.Count} wheels={s.Wheels.Count}");
 
             // synthetic interaction
@@ -174,6 +207,51 @@ internal static class SelfTest
                 if (offs.Count > 0) L($"tracking {mode}: cursor off-centre avg {offs.Average():P0}, max {offs.Max():P0} of view width ({offs.Count} frames)");
             }
             s.Edit.Follow = CameraFollow.Centered;
+
+            // per-block camera: the zoom block overrides the clip (clip stays Centered throughout)
+            {
+                var zb = s.Edit.Zooms[0];
+                double Track(Rendering.Scene sc)
+                {
+                    var offs = new List<double>();
+                    for (double t = d * 0.5; t < Math.Min(d * 0.8, d * 0.5 + 1.0); t += 1.0 / s.Fps)
+                    {
+                        var f = sc.Evaluate(t);
+                        double ideal = Math.Clamp(f.CursorX, f.ViewW / 2, s.Width - f.ViewW / 2);
+                        if (f.Zoom > 1.8) offs.Add(Math.Abs(ideal - (f.ViewX + f.ViewW / 2)) / f.ViewW);
+                    }
+                    return offs.Count > 0 ? offs.Average() : double.NaN;
+                }
+                zb.Focus = ZoomFocus.EdgePan;
+                L($"block override EdgePan (clip Centered): cursor off-centre avg {Track(new Rendering.Scene(s)):P0}  (should match tracking EdgePan above)");
+
+                // fixed framing: the view must hold still while the cursor sweeps across the screen
+                zb.Focus = ZoomFocus.Fixed;
+                zb.FocusX = s.Width * 0.3; zb.FocusY = s.Height * 0.4;
+                var fixedScene = new Rendering.Scene(s);
+                double maxDev = 0, cursorTravel = 0, firstX = double.NaN;
+                for (double t = d * 0.5; t < Math.Min(d * 0.8, d * 0.5 + 1.0); t += 1.0 / s.Fps)
+                {
+                    var f = fixedScene.Evaluate(t);
+                    if (double.IsNaN(firstX)) firstX = f.CursorX;
+                    cursorTravel = Math.Max(cursorTravel, Math.Abs(f.CursorX - firstX));
+                    maxDev = Math.Max(maxDev, Math.Max(Math.Abs(f.ViewX + f.ViewW / 2 - zb.FocusX), Math.Abs(f.ViewY + f.ViewH / 2 - zb.FocusY)));
+                }
+                L($"block Fixed at ({zb.FocusX:0},{zb.FocusY:0}): view centre max {maxDev:0.0} px off while the cursor moved {cursorTravel:0} px  {(maxDev < 2 ? "OK" : "FAIL")}");
+
+                // speed: time from the block's start until the zoom is 95 % of the way in
+                double ZoomInTime(double? speed)
+                {
+                    zb.Focus = null; zb.Speed = speed;
+                    var sc = new Rendering.Scene(s);
+                    for (double t = zb.Start; t < zb.End; t += 1.0 / s.Fps)
+                        if (sc.Evaluate(t).Zoom >= 1 + (zb.Level - 1) * 0.95) return t - zb.Start;
+                    return double.NaN;
+                }
+                double slow = ZoomInTime(0.5), clip = ZoomInTime(null), fast = ZoomInTime(2);
+                L($"block speed: zoom-in 95% after {slow:0.00}s (0.5x), {clip:0.00}s (clip {s.Edit.ZoomSpeed:0.0}x), {fast:0.00}s (2x)  {(slow > clip && clip > fast ? "OK" : "FAIL")}");
+                zb.Speed = null;
+            }
 
             foreach (var (style, name, mix) in new[] { (FrameStyle.None, "export-full.mp4", true), (FrameStyle.Padded, "export-framed.mp4", false) })
             {

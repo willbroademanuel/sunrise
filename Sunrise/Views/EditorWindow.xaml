@@ -345,6 +345,45 @@
                                 <TextBlock Style="{StaticResource FieldLabel}" Text="Zoom level"/>
                             </DockPanel>
                             <Slider x:Name="LevelSlider" Minimum="1.25" Maximum="3" TickFrequency="0.25" IsSnapToTickEnabled="True" ValueChanged="Level_Changed"/>
+                            <!-- this block's camera; "Clip" = use Camera & motion below -->
+                            <DockPanel Margin="0,8,0,4">
+                                <Button x:Name="BlockCameraReset" DockPanel.Dock="Right" Style="{StaticResource ToolButton}" Content="Use clip settings" Padding="4,0"
+                                        Click="BlockCameraReset_Click" ToolTip="Forget this block's own camera settings and use Camera &amp; motion"/>
+                                <TextBlock Style="{StaticResource FieldLabel}" Text="Camera in this zoom" VerticalAlignment="Center" Margin="0"/>
+                            </DockPanel>
+                            <Border BorderBrush="{StaticResource PanelBorder}" BorderThickness="1" CornerRadius="{DynamicResource ControlCornerRadius}" Padding="1">
+                                <UniformGrid Columns="4">
+                                    <RadioButton x:Name="BlockFocusClip" GroupName="blockfocus" Style="{StaticResource Segment}" Content="Clip" Click="BlockCamera_Changed"
+                                                 ToolTip="Same as the whole clip (Camera &amp; motion)"/>
+                                    <RadioButton x:Name="BlockFocusCentre" GroupName="blockfocus" Style="{StaticResource Segment}" Content="Centre" Click="BlockCamera_Changed"
+                                                 ToolTip="Follow the cursor and keep it in the middle"/>
+                                    <RadioButton x:Name="BlockFocusEdges" GroupName="blockfocus" Style="{StaticResource Segment}" Content="Edges" Click="BlockCamera_Changed"
+                                                 ToolTip="Hold still and pan only when the cursor nears the edge"/>
+                                    <RadioButton x:Name="BlockFocusFixed" GroupName="blockfocus" Style="{StaticResource Segment}" Content="Fixed" Click="BlockCamera_Changed"
+                                                 ToolTip="Hold one framing, whatever the cursor does"/>
+                                </UniformGrid>
+                            </Border>
+                            <!-- framing picker: the whole screen, with the part this zoom shows -->
+                            <StackPanel x:Name="FramingPanel" Visibility="Collapsed" Margin="0,8,0,0" SizeChanged="Framing_SizeChanged">
+                                <Border x:Name="FramingHost" BorderBrush="{StaticResource PanelBorder}" BorderThickness="1" ClipToBounds="True" Cursor="SizeAll" Height="120"
+                                        MouseLeftButtonDown="Framing_MouseDown" MouseMove="Framing_MouseMove" MouseLeftButtonUp="Framing_MouseUp">
+                                    <Grid>
+                                        <Rectangle x:Name="FramingScreen"/>
+                                        <Canvas x:Name="FramingCanvas">
+                                            <Path x:Name="FramingDim" Fill="#99000000" IsHitTestVisible="False"/>
+                                            <Rectangle x:Name="FramingBox" Stroke="{StaticResource Accent}" StrokeThickness="1.5" Fill="Transparent" IsHitTestVisible="False"/>
+                                        </Canvas>
+                                    </Grid>
+                                </Border>
+                                <TextBlock Foreground="{StaticResource Muted}" FontSize="11" Margin="0,4,0,0" TextWrapping="Wrap"
+                                           Text="Drag the box, or click where to look. It shows the frame at the playhead."/>
+                            </StackPanel>
+                            <DockPanel>
+                                <TextBlock x:Name="BlockSpeedValue" DockPanel.Dock="Right" Style="{StaticResource ValueText}"/>
+                                <TextBlock Style="{StaticResource FieldLabel}" Text="Animation speed"/>
+                            </DockPanel>
+                            <Slider x:Name="BlockSpeedSlider" Minimum="0.5" Maximum="2" ValueChanged="BlockSpeed_Changed"
+                                    ToolTip="How fast this zoom moves in, pans and moves out"/>
                         </StackPanel>
                         <StackPanel x:Name="BlurPanel" Visibility="Collapsed">
                             <Border BorderBrush="{StaticResource PanelBorder}" BorderThickness="1" CornerRadius="{DynamicResource ControlCornerRadius}" Padding="1" Margin="0,8,0,0">

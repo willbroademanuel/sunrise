@@ -38,6 +38,10 @@ internal sealed class MicRecorder : IDisposable
     /// <summary>Gaps longer than this are worth telling the presenter about.</summary>
     const double GapReportSeconds = 1.0;
 
+    readonly RecordingClock _clock;
+
+    public MicRecorder(RecordingClock clock) { _clock = clock; }
+
     /// <summary>Stopwatch timestamp of the first recorded sample (-1 if no audio arrived).</summary>
     public long FirstSampleTimestamp => Interlocked.Read(ref _firstTs);
 
@@ -84,13 +88,15 @@ internal sealed class MicRecorder : IDisposable
         _cap.StartRecording();
     }
 
-    /// <summary>Frames the file should hold by now, measured from its first sample (0 before any audio).</summary>
-    long WallFrames()
+    /// <summary>Frames the file should hold at <paramref name="ts"/>, from its first sample, paused time left out.</summary>
+    long FramesAt(long ts)
     {
         long first = Interlocked.Read(ref _firstTs);
         if (first < 0) return 0;
-        return (long)((Stopwatch.GetTimestamp() - first) / (double)Stopwatch.Frequency * _rate);
+        return (long)(_clock.Active(first, ts) / (double)Stopwatch.Frequency * _rate);
     }
+
+    long WallFrames() => FramesAt(Stopwatch.GetTimestamp());
 
     void OnData(object? sender, WaveInEventArgs e)
     {
@@ -99,36 +105,48 @@ internal sealed class MicRecorder : IDisposable
         {
             if (_writer == null) return;
             long frames = e.BytesRecorded / _blockAlign;
-            if (_firstTs < 0)
+            // The buffer ends about now; keep only the parts of it that weren't recorded during a pause.
+            long now = Stopwatch.GetTimestamp(), f = Stopwatch.Frequency;
+            long spanStart = now - frames * f / _rate;
+            foreach (var (a, b) in _clock.ActivePieces(spanStart, now))
             {
-                double bufferSeconds = frames / (double)_rate;
-                Interlocked.Exchange(ref _firstTs, Stopwatch.GetTimestamp() - (long)(bufferSeconds * Stopwatch.Frequency));
+                long f0 = Math.Clamp((a - spanStart) * _rate / f, 0, frames);
+                long f1 = b == now ? frames : Math.Clamp((b - spanStart) * _rate / f, 0, frames);
+                if (f1 <= f0) continue;
+                Write(e.Buffer, (int)(f0 * _blockAlign), (int)((f1 - f0) * _blockAlign), a);
             }
-            else
-            {
-                // where this buffer should START on the wall clock
-                long gap = WallFrames() - frames - _framesWritten;
-                if (gap > _rate * GapFillSeconds)
-                {
-                    if (_gapAt < 0 && gap > _rate * GapReportSeconds) _gapAt = _framesWritten / (double)_rate;
-                    _gapCount++;
-                    _gapFrames += gap;
-                    WriteSilence(gap);
-                }
-            }
-
-            bool allZero = e.Buffer.AsSpan(0, e.BytesRecorded).IndexOfAnyExcept((byte)0) < 0;
-            if (!allZero) _zeroRunStart = -1;
-            else
-            {
-                if (_zeroRunStart < 0) _zeroRunStart = _framesWritten;
-                if (_silentAt < 0 && _framesWritten + frames - _zeroRunStart >= _rate * DigitalSilenceSeconds)
-                    _silentAt = _zeroRunStart / (double)_rate;
-            }
-
-            _writer.Write(e.Buffer, 0, e.BytesRecorded);
-            _framesWritten += frames;
         }
+    }
+
+    /// <summary>Writes one slice of a capture buffer whose first sample was taken at wall time <paramref name="ts"/>.</summary>
+    void Write(byte[] buffer, int offset, int count, long ts)
+    {
+        long frames = count / _blockAlign;
+        if (_firstTs < 0) Interlocked.Exchange(ref _firstTs, ts);
+        else
+        {
+            // where this slice should START on the recording clock
+            long gap = FramesAt(ts) - _framesWritten;
+            if (gap > _rate * GapFillSeconds)
+            {
+                if (_gapAt < 0 && gap > _rate * GapReportSeconds) _gapAt = _framesWritten / (double)_rate;
+                _gapCount++;
+                _gapFrames += gap;
+                WriteSilence(gap);
+            }
+        }
+
+        bool allZero = buffer.AsSpan(offset, count).IndexOfAnyExcept((byte)0) < 0;
+        if (!allZero) _zeroRunStart = -1;
+        else
+        {
+            if (_zeroRunStart < 0) _zeroRunStart = _framesWritten;
+            if (_silentAt < 0 && _framesWritten + frames - _zeroRunStart >= _rate * DigitalSilenceSeconds)
+                _silentAt = _zeroRunStart / (double)_rate;
+        }
+
+        _writer!.Write(buffer, offset, count);
+        _framesWritten += frames;
     }
 
     void WriteSilence(long frames)

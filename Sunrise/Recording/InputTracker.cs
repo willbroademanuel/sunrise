@@ -13,6 +13,7 @@ namespace Sunrise.Recording;
 internal sealed class InputTracker : IDisposable
 {
     public event Action? StopRequested;
+    public event Action? PauseRequested;
     public event Action<double>? ZoomLevelChanged;
 
     readonly record struct Raw(long Ts, int Type, int A, int X, int Y, string? Label);
@@ -29,8 +30,11 @@ internal sealed class InputTracker : IDisposable
     string? _lastShortcut;
     long _lastShortcutTs;
 
-    public InputTracker()
+    readonly RecordingClock _clock;
+
+    public InputTracker(RecordingClock clock)
     {
+        _clock = clock;
         _mouseProc = MouseProc;
         _kbProc = KeyboardProc;
     }
@@ -83,7 +87,8 @@ internal sealed class InputTracker : IDisposable
                 case Win32.WM_MBUTTONDOWN: if (!IsExcluded(d.pt)) _queue.Enqueue(new(ts, TClickDown, 2, x, y, null)); break;
                 case Win32.WM_MBUTTONUP: if (!IsExcluded(d.pt)) _queue.Enqueue(new(ts, TClickUp, 2, x, y, null)); break;
                 case Win32.WM_MOUSEWHEEL:
-                    if (Win32.IsDown(Win32.VK_CONTROL))
+                    // while paused Ctrl+wheel goes to the app as normal (nothing is recorded)
+                    if (Win32.IsDown(Win32.VK_CONTROL) && !_clock.IsPaused)
                     {
                         int delta = (short)(d.mouseData >> 16);
                         _queue.Enqueue(new(ts, TWheel, delta, x, y, null));
@@ -115,6 +120,11 @@ internal sealed class InputTracker : IDisposable
                 if (ctrl && shift && vk == 0x79) // Ctrl+Shift+F10 = stop recording
                 {
                     ThreadPool.QueueUserWorkItem(_ => StopRequested?.Invoke());
+                    return 1;
+                }
+                if (ctrl && shift && vk == 0x78) // Ctrl+Shift+F9 = pause / resume
+                {
+                    ThreadPool.QueueUserWorkItem(_ => PauseRequested?.Invoke());
                     return 1;
                 }
 
@@ -169,13 +179,15 @@ internal sealed class InputTracker : IDisposable
         _thread = null;
     }
 
-    /// <summary>Converts the raw queue into session events, in seconds relative to <paramref name="startTs"/>.</summary>
+    /// <summary>Converts the raw queue into session events, in recording seconds from <paramref name="startTs"/>
+    /// (paused time left out; events made while paused are dropped).</summary>
     public void Drain(long startTs, double duration, Session s)
     {
         double f = Stopwatch.Frequency;
         while (_queue.TryDequeue(out var r))
         {
-            double t = (r.Ts - startTs) / f;
+            if (_clock.WasPaused(r.Ts)) continue;
+            double t = _clock.Active(startTs, r.Ts) / f;
             if (t < 0 || t > duration) continue;
             switch (r.Type)
             {

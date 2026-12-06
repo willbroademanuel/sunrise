@@ -368,7 +368,10 @@ internal sealed class TimelineView : FrameworkElement
             dc.DrawRoundedRectangle(sel ? SelBrush : z.Auto ? AutoZoomBrush : ZoomBrush, sel ? SelPen : null, r, 2, 2);
             var vis = Rect.Intersect(r, new Rect(Pad, r.Y, Usable, r.Height));
             if (vis.IsEmpty) continue;
-            foreach (var text in new[] { $"\uE71E {z.Level:0.#}x{(z.Auto ? "  auto" : "")}", $"{z.Level:0.#}x" })
+            // a block with its own camera says so, so overrides are visible at a glance
+            string cam = z.Focus switch { ZoomFocus.Fixed => "fixed", ZoomFocus.EdgePan => "edges", ZoomFocus.Centered => "centre", _ => z.Speed != null ? "custom" : "" };
+            string camTag = cam.Length > 0 ? "  \u00B7 " + cam : "";
+            foreach (var text in new[] { $"\uE71E {z.Level:0.#}x{(z.Auto ? "  auto" : "")}{camTag}", $"{z.Level:0.#}x{camTag}", $"{z.Level:0.#}x" })
             {
                 var label = new FormattedText(text, CultureInfo.InvariantCulture, FlowDirection.LeftToRight, FaceBold, 11, ZoomTextBrush, dpi);
                 if (text[0] == '\uE71E') label.SetFontFamily(new FontFamily("Segoe Fluent Icons, Segoe MDL2 Assets"), 0, 1);

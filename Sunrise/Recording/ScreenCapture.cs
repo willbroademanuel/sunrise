@@ -56,7 +56,9 @@ internal sealed unsafe class ScreenCapture : IDisposable
     byte[]? _last;
     int _allocated, _maxBuffers;
 
-    public ScreenCapture(int fps) { Fps = fps; }
+    readonly RecordingClock _clock;
+
+    public ScreenCapture(int fps, RecordingClock clock) { Fps = fps; _clock = clock; }
 
     public void Start(string outputPath)
     {
@@ -143,7 +145,37 @@ internal sealed unsafe class ScreenCapture : IDisposable
             int n = 0;
             while (_running)
             {
-                long due = StartTimestamp + (long)(n * (double)freq / Fps);
+                // Frame n is due n/fps after the start, plus however long the recording has been paused.
+                long origin = StartTimestamp + _clock.PausedTicks(out bool paused);
+                if (paused)
+                {
+                    // No frames while paused. Keep draining the duplication so it doesn't time out, and remember
+                    // that the screen changed so the first frame after Resume shows it.
+                    if (_dup == null) TryRecreateDuplication();
+                    else
+                    {
+                        var pr = _dup.AcquireNextFrame(10, out var pinfo, out var pres);
+                        if (pr.Success)
+                        {
+                            try
+                            {
+                                if (pinfo.LastPresentTime != 0)
+                                {
+                                    using var tex = pres!.QueryInterface<ID3D11Texture2D>();
+                                    _ctx!.CopyResource(_conv != null ? _conv.InputTexture : _staging!, tex);
+                                    _conv?.Submit();
+                                    hasFrame = true;
+                                    dirty = true;
+                                }
+                            }
+                            finally { pres?.Dispose(); _dup.ReleaseFrame(); }
+                        }
+                        else if (pr.Code != Vortice.DXGI.ResultCode.WaitTimeout.Code) { _dup.Dispose(); _dup = null; }
+                    }
+                    Thread.Sleep(5);
+                    continue;
+                }
+                long due = origin + (long)(n * (double)freq / Fps);
                 long now = Stopwatch.GetTimestamp();
                 int waitMs = (int)Math.Max(0, (due - now) * 1000 / freq);
 
@@ -194,8 +226,10 @@ internal sealed unsafe class ScreenCapture : IDisposable
                 n++;
 
                 // Fell behind (system hiccup)? Emit duplicates so video time stays equal to wall time.
-                while (_running && Stopwatch.GetTimestamp() - (StartTimestamp + (long)(n * (double)freq / Fps)) > 2 * freq / Fps)
+                while (_running && Stopwatch.GetTimestamp() - (origin + (long)(n * (double)freq / Fps)) > 2 * freq / Fps)
                 {
+                    origin = StartTimestamp + _clock.PausedTicks(out paused);
+                    if (paused) break;   // a pause began: the gap is paused time, not lag
                     dirty = EmitFrame(n, hasFrame, dirty);
                     n++;
                     DuplicatedFrames++;

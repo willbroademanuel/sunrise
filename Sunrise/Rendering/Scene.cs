@@ -71,12 +71,8 @@ public sealed class Scene
 
         double W = _s.Width, H = _s.Height, dt = 1.0 / _fps;
         double smoothOmega = 70 + (9 - 70) * Math.Clamp(e.CursorSmoothing, 0, 1);
-        bool centered = e.Follow == CameraFollow.Centered;
-        // a centred camera has to keep up with the cursor, so it pans faster (still a smooth, overshoot-free spring)
-        double zOmega = 6.5 * e.ZoomSpeed, pOmega = (centered ? 11.0 : 4.2) * e.ZoomSpeed;
-        // A spring trails a moving target by ~2v/omega. Aiming ahead by half of that (from the cursor's smoothed
-        // velocity) keeps a moving cursor near the middle, while stops still settle without a bounce.
-        double lead = centered ? 1.4 / pOmega : 0;
+        // Each zoom block may override the clip's camera (focus mode, speed); see CameraFor below.
+        ZoomSegment? lastSeg = null;
         double velX = 0, velY = 0, velXv = 0, velYv = 0, prevY = 0;
 
         var segs = e.Zooms.OrderBy(z => z.Start).ToArray();
@@ -111,9 +107,25 @@ public sealed class Scene
 
             // --- camera ---
             while (si < segs.Length && segs[si].End <= t) si++;
-            double tz = si < segs.Length && segs[si].Start <= t ? Math.Max(1, segs[si].Level) : baseZ;
-            if (i == 0 && tz > 1) { tcx = camX = x; tcy = camY = y; }
-            if (tz > 1 && prevTz <= 1) { tcx = x; tcy = y; }   // zoom in toward where the cursor is
+            var seg = si < segs.Length && segs[si].Start <= t ? segs[si] : null;
+            double tz = seg != null ? Math.Max(1, seg.Level) : baseZ;
+            if (seg != null) lastSeg = seg;
+            // The block's camera applies inside it, and to its zoom-out afterwards (so it leaves at its own speed);
+            // outside blocks (the gentle always-follow zoom) the clip's settings apply.
+            var camSeg = seg ?? (z > baseZ + 0.01 ? lastSeg : null);
+            var focus = camSeg?.FocusOr(e.Follow) ?? (e.Follow == CameraFollow.EdgePan ? ZoomFocus.EdgePan : ZoomFocus.Centered);
+            double speed = Math.Clamp(camSeg?.Speed ?? e.ZoomSpeed, 0.25, 3);
+            bool centered = focus == ZoomFocus.Centered;
+            // a centred camera has to keep up with the cursor, so it pans faster (still a smooth, overshoot-free spring)
+            double zOmega = 6.5 * speed, pOmega = (centered ? 11.0 : focus == ZoomFocus.Fixed ? 6.0 : 4.2) * speed;
+            // A spring trails a moving target by ~2v/omega. Aiming ahead by half of that (from the cursor's smoothed
+            // velocity) keeps a moving cursor near the middle, while stops still settle without a bounce.
+            double lead = centered ? 1.4 / pOmega : 0;
+
+            bool fixedHere = seg != null && focus == ZoomFocus.Fixed;
+            double aimX = fixedHere ? seg!.FocusX : x, aimY = fixedHere ? seg!.FocusY : y;
+            if (i == 0 && tz > 1) { tcx = camX = aimX; tcy = camY = aimY; }
+            if (tz > 1 && prevTz <= 1) { tcx = aimX; tcy = aimY; }   // zoom in toward the cursor (or the fixed framing)
             prevTz = tz;
 
             Spring(ref z, ref zv, tz, zOmega, dt);
@@ -122,7 +134,13 @@ public sealed class Scene
             if (tz > 1)
             {
                 double hw = W / 2 / tz, hh = H / 2 / tz;
-                if (centered)
+                if (fixedHere)
+                {
+                    // Fixed framing: the camera holds the chosen view, whatever the cursor does.
+                    tcx = seg!.FocusX;
+                    tcy = seg.FocusY;
+                }
+                else if (centered)
                 {
                     // Cursor tracking: aim the camera at (slightly ahead of) the cursor so it stays the focus point
                     // in the middle. Near the screen's edges the view stops at the edge, so it moves off-centre there.

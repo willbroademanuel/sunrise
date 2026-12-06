@@ -83,8 +83,8 @@ public partial class EditorWindow : Window
         Loaded += (_, _) => SyncZoomSlider();
 
         Media.Source = new Uri(s.VideoPath);
-        Media.MediaOpened += (_, _) => Seek(_tl.Kept.Count > 0 ? _tl.Kept[0].Start : 0);
-        Media.MediaFailed += (_, e) => MessageBox.Show(this, "The preview could not play the recording:\n" + e.ErrorException?.Message, "Preview");
+        Media.MediaOpened += OnMediaOpened;
+        Media.MediaFailed += OnMediaFailed;
         Media.Play();
         Media.Pause();
 
@@ -576,9 +576,12 @@ public partial class EditorWindow : Window
         if (_playing)
         {
             _t = _playBase + _clock.Elapsed.TotalSeconds;
-            // keep our clock locked to the video decoder
+            // keep our clock locked to the video decoder (not while it is reloading after a failure: it would
+            // drag the clock back to wherever the dead player froze)
             double mediaT = Media.Position.TotalSeconds;
-            if (mediaT > 0 && Math.Abs(mediaT - _t) > 0.25) { _playBase += mediaT - _t; _t = mediaT; }
+            // nor once the player has reached ITS end (it can stop up to a second before the real end, see
+            // SetMediaPosition): snapping back there would replay the last second forever
+            if (_mediaOk && mediaT > 0 && mediaT < MediaEnd - 0.1 && Math.Abs(mediaT - _t) > 0.25) { _playBase += mediaT - _t; _t = mediaT; }
             // loop the selection
             if (_loop && Timeline.Range is { } loopR && (_t >= loopR.End || _t < loopR.Start - 0.1))
             {
@@ -666,7 +669,7 @@ public partial class EditorWindow : Window
             var next = _t >= end - 0.05 ? null : _tl.NextKept(_t);
             _t = next ?? _tl.Kept[0].Start;
         }
-        Media.Position = TimeSpan.FromSeconds(_t);
+        SetMediaPosition(_t);
         Media.Play();
         _playBase = _t;
         _clock.Restart();
@@ -682,15 +685,71 @@ public partial class EditorWindow : Window
         Media.Pause();
         _audio.Stop();
         PlayIcon.Text = "";
-        Media.Position = TimeSpan.FromSeconds(_t);
+        SetMediaPosition(_t);
     }
 
     void TogglePlay() { if (_playing) Pause(); else Play(); }
 
+    /// <summary>
+    /// Where the video player thinks the video ends. Windows' player rounds the length DOWN to whole seconds
+    /// (a 605.83 s recording plays as 605.0 s), so it can end up to a second before the recording does.
+    /// </summary>
+    double MediaEnd => Media.NaturalDuration.HasTimeSpan
+        ? Math.Min(_s.Duration, Media.NaturalDuration.TimeSpan.TotalSeconds) : _s.Duration;
+
+    /// <summary>
+    /// Moves the video player, never past the last frame it can show: seeking past its end fails (0xC00D11B1) and
+    /// leaves the player unusable. The overlay and clock still use the exact time (the frame just holds).
+    /// </summary>
+    void SetMediaPosition(double t)
+    {
+        double lastFrame = Math.Max(0, MediaEnd - 2.0 / Math.Max(1, _s.Fps));
+        Media.Position = TimeSpan.FromSeconds(Math.Clamp(t, 0, lastFrame));
+    }
+
+    bool _mediaOk;
+    int _mediaFailures;
+    DateTime _lastMediaFailure;
+
+    void OnMediaOpened(object? sender, RoutedEventArgs e)
+    {
+        bool reload = _mediaFailures > 0;
+        _mediaOk = true;
+        if (!reload) { Seek(_tl.Kept.Count > 0 ? _tl.Kept[0].Start : 0); return; }
+        // back after a failure: carry on from where the editor is
+        SetMediaPosition(_t);
+        if (_playing) { Media.Play(); _playBase = _t; _clock.Restart(); _audio.Play(_t); }
+        else Media.Pause();
+        _needsRedraw = true;
+    }
+
+    /// <summary>The player died: reload it quietly and carry on. Only a failure that keeps coming back is shown.</summary>
+    void OnMediaFailed(object? sender, ExceptionRoutedEventArgs e)
+    {
+        _mediaOk = false;
+        if (DateTime.UtcNow - _lastMediaFailure > TimeSpan.FromSeconds(10)) _mediaFailures = 0;
+        _lastMediaFailure = DateTime.UtcNow;
+        _mediaFailures++;
+        if (_mediaFailures >= 3)
+        {
+            if (_playing) Pause();
+            MessageBox.Show(this, "The preview could not play the recording:\n" + e.ErrorException?.Message, "Preview");
+            return;
+        }
+        Dispatcher.BeginInvoke(() =>
+        {
+            var src = Media.Source;
+            Media.Source = null;
+            Media.Source = src;
+            Media.Play();
+            if (!_playing) Media.Pause();
+        });
+    }
+
     void Seek(double t)
     {
         _t = Math.Clamp(t, 0, _s.Duration);
-        Media.Position = TimeSpan.FromSeconds(_t);
+        SetMediaPosition(_t);
         if (_playing)
         {
             _playBase = _t;
@@ -741,6 +800,7 @@ public partial class EditorWindow : Window
             LevelSlider.Value = z.Level;
             LevelValue.Text = $"{z.Level:0.##}x";
             _loading = false;
+            ShowBlockCamera(z);
         }
         else if (blur != null) ShowBlurSettings(blur);
         else if (cut != null)
@@ -768,6 +828,7 @@ public partial class EditorWindow : Window
         _undo.Checkpoint("level");
         Timeline.Selected.Level = LevelSlider.Value;
         Timeline.Selected.Auto = false;
+        if (Timeline.Selected.Focus == ZoomFocus.Fixed) { ClampFocus(Timeline.Selected); UpdateFramingBox(); }
         LevelValue.Text = $"{LevelSlider.Value:0.##}x";
         Edited(rebuildEffects: true);
     }
@@ -857,7 +918,9 @@ public partial class EditorWindow : Window
         if (Timeline.Selected is { } z && t > z.Start + 0.15 && t < z.End - 0.15)
         {
             _undo.Checkpoint();
-            var right = new ZoomSegment { Start = t, End = z.End, Level = z.Level };
+            var right = z.Copy();   // keeps the block's camera settings
+            right.Start = t;
+            right.Auto = false;
             z.End = t;
             z.Auto = false;
             e.Zooms.Add(right);
