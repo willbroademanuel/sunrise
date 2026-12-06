@@ -135,7 +135,7 @@ from vectors (`installer\make-art.mjs`), publishes a self-contained x64 build (u
 - Silent install: `Sunrise-Setup-x.y.z.exe /S` (add `/NOFFMPEG` to skip FFmpeg; `/D=<folder>` must be last).
 
 Diagnostics:
-- `Sunrise.exe --selftest <empty folder> [fps]` records 4 s and exports twice, writing `selftest.log`.
+- `Sunrise.exe --selftest <empty folder> [fps] [seconds]` records 4 s (or `seconds`) and exports twice, writing `selftest.log`. Set `BR_MIC=1` to record the default mic too; the log then shows the mic length and any dropouts.
 - `Sunrise.exe --bench <recording folder>` gives per-stage timings.
 - `Sunrise.exe --open <recording folder>` opens a recording straight in the editor.
 - `Sunrise.exe --add-sound <audio file>` opens the trim dialog for that file.

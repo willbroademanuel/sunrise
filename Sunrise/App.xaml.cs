@@ -19,7 +19,8 @@ public partial class App : Application
         {
             ShutdownMode = ShutdownMode.OnExplicitShutdown;
             int fps = e.Args.Length >= 3 ? int.Parse(e.Args[2]) : 60;
-            int code = await Services.SelfTest.RunAsync(e.Args[1], 4, fps);
+            double seconds = e.Args.Length >= 4 ? double.Parse(e.Args[3], System.Globalization.CultureInfo.InvariantCulture) : 4;
+            int code = await Services.SelfTest.RunAsync(e.Args[1], seconds, fps);
             Shutdown(code);
             return;
         }

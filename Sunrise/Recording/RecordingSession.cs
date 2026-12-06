@@ -20,6 +20,7 @@ internal sealed class RecordingSession : IDisposable
     public event Action<Exception>? Failed { add => _capture.Failed += value; remove => _capture.Failed -= value; }
     public string? AudioWarning { get; private set; }
     public string CaptureStats => _capture.Stats;
+    public string? MicStats => _mic?.Stats;
 
     public RecordingSession(AppSettings settings)
     {
@@ -95,6 +96,8 @@ internal sealed class RecordingSession : IDisposable
             s.MicFile = "mic.wav";
             s.MicOffset = (_mic.FirstSampleTimestamp - _capture.StartTimestamp) / f;
         }
+        if (_mic?.Problem(s.MicOffset, s.Duration) is { } micProblem)
+            AudioWarning = (AudioWarning == null ? "" : AudioWarning + "\n") + micProblem;
         if (_sys != null)
         {
             s.SystemAudioFile = "system.wav";

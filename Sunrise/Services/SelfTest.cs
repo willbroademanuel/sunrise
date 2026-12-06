@@ -118,7 +118,7 @@ internal static class SelfTest
             System.Windows.Media.CompositionTarget.Rendering += tick;
             anim.Show();
 
-            var settings = new AppSettings { RecordFps = fps, UseMic = false, UseSystemAudio = Environment.GetEnvironmentVariable("BR_NOSYS") == null };
+            var settings = new AppSettings { RecordFps = fps, UseMic = Environment.GetEnvironmentVariable("BR_MIC") != null, UseSystemAudio = Environment.GetEnvironmentVariable("BR_NOSYS") == null };
             using var rec = new RecordingSession(settings);
             var sw = Stopwatch.StartNew();
             rec.Start();
@@ -131,6 +131,10 @@ internal static class SelfTest
             L($"stopped/finalized in {sw.ElapsedMilliseconds} ms");
             L($"size {s.Width}x{s.Height} @ {s.Fps}  frames={s.FrameCount} duration={s.Duration:0.000}s duplicated={s.DuplicatedFrames} cursorSamples={s.Cursor.Count}");
             L("capture: " + rec.CaptureStats);
+            if (s.MicPath != null)
+                using (var mic = new NAudio.Wave.WaveFileReader(s.MicPath))
+                    L($"mic: {mic.TotalTime.TotalSeconds:0.000}s offset={s.MicOffset:0.000}s (video {s.Duration:0.000}s) {rec.MicStats}");
+            if (rec.AudioWarning != null) L("audio warning: " + rec.AudioWarning.Replace('\n', ' '));
             L($"real clicks={s.Clicks.Count} keys={s.Keys.Count} wheels={s.Wheels.Count}");
 
             // synthetic interaction
