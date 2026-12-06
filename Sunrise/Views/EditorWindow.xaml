@@ -1,0 +1,679 @@
+<Window x:Class="Sunrise.Views.EditorWindow"
+        xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        xmlns:local="clr-namespace:Sunrise.Views"
+        Title="Sunrise" FontSize="12" Width="1440" Height="900" MinWidth="1060" MinHeight="660"
+        WindowStartupLocation="CenterScreen" WindowState="Maximized"
+        Background="{StaticResource Bg}" FontFamily="{StaticResource Body}" Foreground="{StaticResource Text}">
+    <Window.Resources>
+        <!-- Editor metrics: 28 px rows, 12 px text, one filled button (Export). -->
+        <Style x:Key="InspectorHeader" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="12"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Margin" Value="0,0,0,8"/>
+        </Style>
+        <Style x:Key="FieldLabel" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+            <Setter Property="Margin" Value="0,8,0,0"/>
+        </Style>
+        <Style x:Key="ValueText" TargetType="TextBlock">
+            <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+            <Setter Property="HorizontalAlignment" Value="Right"/>
+            <Setter Property="Margin" Value="0,8,0,0"/>
+        </Style>
+        <!-- inspector sections: flat, separated by a hairline -->
+        <Style x:Key="SectionCard" TargetType="Border">
+            <Setter Property="BorderBrush" Value="{StaticResource PanelBorder}"/>
+            <Setter Property="BorderThickness" Value="0,0,0,1"/>
+            <Setter Property="Padding" Value="12,10,14,10"/>
+        </Style>
+        <Style x:Key="IconButton" TargetType="Button" BasedOn="{StaticResource GhostButton}">
+            <Setter Property="FontFamily" Value="{StaticResource Icons}"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Width" Value="28"/>
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="Focusable" Value="False"/>
+        </Style>
+        <Style x:Key="ToolButton" TargetType="Button" BasedOn="{StaticResource GhostButton}">
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="Padding" Value="7,0"/>
+        </Style>
+        <Style x:Key="ToolIcon" TargetType="TextBlock" BasedOn="{StaticResource Icon}">
+            <Setter Property="Margin" Value="0,0,6,0"/>
+        </Style>
+        <Style x:Key="ToolDivider" TargetType="Rectangle">
+            <Setter Property="Width" Value="1"/>
+            <Setter Property="Height" Value="16"/>
+            <Setter Property="Fill" Value="{StaticResource PanelBorder}"/>
+            <Setter Property="Margin" Value="4,0"/>
+        </Style>
+        <!-- toggles: on = accent glyph, no filled tile -->
+        <Style x:Key="ToolToggle" TargetType="ToggleButton">
+            <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+            <Setter Property="Width" Value="28"/>
+            <Setter Property="Height" Value="28"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="Bd" Background="Transparent" CornerRadius="{DynamicResource ControlCornerRadius}">
+                            <ContentPresenter VerticalAlignment="Center" HorizontalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Bd" Property="Background" Value="#1FFFFFFF"/></Trigger>
+                            <Trigger Property="IsChecked" Value="True"><Setter Property="Foreground" Value="{StaticResource Accent}"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- top-level menu headings: the stock ones need 47 px of bar -->
+        <Style x:Key="TopMenuItem" TargetType="MenuItem">
+            <Setter Property="Foreground" Value="{StaticResource Text}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="MenuItem">
+                        <Grid>
+                            <Border x:Name="Bd" Height="26" Padding="8,0" Background="Transparent" CornerRadius="{DynamicResource ControlCornerRadius}">
+                                <ContentPresenter ContentSource="Header" RecognizesAccessKey="True" VerticalAlignment="Center"/>
+                            </Border>
+                            <Popup x:Name="PART_Popup" Placement="Bottom" AllowsTransparency="True" Focusable="False" PopupAnimation="None"
+                                   IsOpen="{Binding IsSubmenuOpen, RelativeSource={RelativeSource TemplatedParent}}">
+                                <Border x:Name="SubmenuBorder" Background="{StaticResource PanelRaised}" BorderBrush="{StaticResource PanelBorder}"
+                                        BorderThickness="1" CornerRadius="{DynamicResource PopupCornerRadius}" Padding="0,3">
+                                    <ScrollViewer VerticalScrollBarVisibility="Auto">
+                                        <ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle" Grid.IsSharedSizeScope="True"/>
+                                    </ScrollViewer>
+                                </Border>
+                            </Popup>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True"><Setter TargetName="Bd" Property="Background" Value="#1FFFFFFF"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- compact 14 px checkbox -->
+        <Style TargetType="CheckBox">
+            <Setter Property="Foreground" Value="{StaticResource Text}"/>
+            <Setter Property="MinHeight" Value="24"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="CheckBox">
+                        <Grid Background="Transparent">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto"/>
+                                <ColumnDefinition Width="*"/>
+                            </Grid.ColumnDefinitions>
+                            <Border x:Name="Box" Width="14" Height="14" CornerRadius="2" BorderThickness="1" BorderBrush="#5A677A"
+                                    Background="Transparent" VerticalAlignment="Center">
+                                <Path x:Name="Tick" Data="M2.5,6.2 L5,8.7 L9.5,3.5" Stroke="#1A0F08" StrokeThickness="1.5" Visibility="Collapsed"/>
+                            </Border>
+                            <ContentPresenter Grid.Column="1" Margin="8,0,0,0" VerticalAlignment="Center" RecognizesAccessKey="True"/>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Box" Property="Background" Value="{StaticResource Accent}"/>
+                                <Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                                <Setter TargetName="Tick" Property="Visibility" Value="Visible"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="{StaticResource Accent}"/></Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Box" Property="BorderBrush" Value="#FFFFFF"/></Trigger>
+                            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- one half of a segmented control -->
+        <Style x:Key="Segment" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Height" Value="24"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Bd" Background="Transparent" CornerRadius="2">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter Property="Foreground" Value="{StaticResource Text}"/></Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter Property="Foreground" Value="{StaticResource Text}"/>
+                                <Setter TargetName="Bd" Property="Background" Value="#33FF8A3D"/>
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="Foreground" Value="{StaticResource Accent}"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <!-- splitters: a 1 px panel edge that lights up on hover (Padding sets which way the line runs) -->
+        <Style x:Key="PanelSplitter" TargetType="GridSplitter">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="GridSplitter">
+                        <Border Background="{StaticResource Panel}">
+                            <Border x:Name="Line" Background="{StaticResource PanelBorder}" Margin="{TemplateBinding Padding}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Line" Property="Background" Value="{StaticResource Accent}"/></Trigger>
+                            <Trigger Property="IsDragging" Value="True"><Setter TargetName="Line" Property="Background" Value="{StaticResource Accent}"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Window.Resources>
+
+    <Grid>
+        <Grid.RowDefinitions>
+            <RowDefinition x:Name="TopRow" Height="Auto"/>
+            <RowDefinition Height="*" MinHeight="150"/>
+            <RowDefinition x:Name="SplitRow" Height="5"/>
+            <RowDefinition x:Name="TimelineRow" Height="236" MinHeight="214" MaxHeight="640"/>
+        </Grid.RowDefinitions>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition Width="*" MinWidth="320"/>
+            <ColumnDefinition x:Name="SplitCol" Width="5"/>
+            <ColumnDefinition x:Name="InspectorCol" Width="330" MinWidth="270" MaxWidth="560"/>
+        </Grid.ColumnDefinitions>
+
+        <!-- ================= TOP BAR ================= -->
+        <Border x:Name="TopBar" Grid.ColumnSpan="3" Background="{StaticResource Panel}" BorderBrush="{StaticResource PanelBorder}" BorderThickness="0,0,0,1">
+            <Grid Height="38" Margin="6,0,8,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*"/>
+                    <ColumnDefinition Width="Auto"/>
+                    <ColumnDefinition Width="*"/>
+                </Grid.ColumnDefinitions>
+
+                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource IconButton}" Content="&#xE80F;" Click="Home_Click" ToolTip="Back to projects (Ctrl+O)"/>
+                    <Menu x:Name="MainMenu" Background="Transparent" VerticalAlignment="Center" Margin="4,0,0,0">
+                        <MenuItem Header="_File" Style="{StaticResource TopMenuItem}" SubmenuOpened="FileMenu_Opened">
+                            <MenuItem Header="New recording" InputGestureText="Ctrl+N" Click="New_Click"/>
+                            <MenuItem Header="All projects" InputGestureText="Ctrl+O" Click="Home_Click"/>
+                            <MenuItem x:Name="RecentMenu" Header="Open recent"/>
+                            <Separator/>
+                            <MenuItem Header="Save" InputGestureText="Ctrl+S" Click="Save_Click"/>
+                            <MenuItem Header="Save a copy..." InputGestureText="Ctrl+Shift+S" Click="SaveCopy_Click"/>
+                            <MenuItem Header="Rename..." InputGestureText="F2" Click="Rename_Click"/>
+                            <MenuItem Header="Show in File Explorer" Click="Reveal_Click"/>
+                            <Separator/>
+                            <MenuItem Header="Export..." InputGestureText="Ctrl+E" Click="Export_Click"/>
+                            <Separator/>
+                            <MenuItem Header="Close project" InputGestureText="Ctrl+W" Click="Home_Click"/>
+                        </MenuItem>
+                        <MenuItem Header="_Edit" Style="{StaticResource TopMenuItem}">
+                            <MenuItem x:Name="UndoMenu" Header="Undo" InputGestureText="Ctrl+Z" Click="Undo_Click"/>
+                            <MenuItem x:Name="RedoMenu" Header="Redo" InputGestureText="Ctrl+Y" Click="Redo_Click"/>
+                            <Separator/>
+                            <MenuItem Header="Cut out selection" InputGestureText="Del" Click="Delete_Click"/>
+                            <MenuItem Header="Split at playhead" InputGestureText="S" Click="Split_Click"/>
+                            <MenuItem Header="Add zoom at playhead" InputGestureText="Z" Click="AddZoom_Click"/>
+                            <MenuItem Header="Add blur region at playhead" InputGestureText="B" Click="AddBlur_Click"/>
+                            <MenuItem Header="Copy zoom" InputGestureText="Ctrl+C" Click="CopyZoom_Click"/>
+                            <MenuItem Header="Paste zoom at playhead" InputGestureText="Ctrl+V" Click="PasteZoom_Click"/>
+                            <MenuItem Header="Set start (trim)" InputGestureText="I" Click="TrimStart_Click"/>
+                            <MenuItem Header="Set end (trim)" InputGestureText="O" Click="TrimEnd_Click"/>
+                            <MenuItem Header="Deselect" InputGestureText="Esc" Click="Deselect_Click"/>
+                            <Separator/>
+                            <MenuItem Header="Restore all cuts" Click="RestoreCuts_Click"/>
+                            <MenuItem Header="Reset trim" Click="ResetTrim_Click"/>
+                            <MenuItem Header="Remove all splits" Click="RemoveSplits_Click"/>
+                            <Separator/>
+                            <MenuItem Header="Sound library..." Click="SoundLibrary_Click"/>
+                        </MenuItem>
+                        <MenuItem Header="_View" Style="{StaticResource TopMenuItem}">
+                            <MenuItem Header="Zoom timeline in" InputGestureText="Ctrl+=" Click="TimelineIn_Click"/>
+                            <MenuItem Header="Zoom timeline out" InputGestureText="Ctrl+-" Click="TimelineOut_Click"/>
+                            <MenuItem Header="Fit timeline" InputGestureText="Shift+Z" Click="TimelineFit_Click"/>
+                            <MenuItem Header="Zoom timeline to selection" InputGestureText="\" Click="ZoomToSelection_Click"/>
+                            <MenuItem x:Name="FollowMenu" Header="Follow playhead" IsCheckable="True" IsChecked="True" Click="Follow_Click"/>
+                            <MenuItem x:Name="SnapMenu" Header="Snapping" InputGestureText="N" IsCheckable="True" Click="SnapMenu_Click"/>
+                            <Separator/>
+                            <MenuItem x:Name="InspectorMenu" Header="Settings panel" InputGestureText="T" IsCheckable="True" Click="InspectorMenu_Click"/>
+                            <MenuItem Header="Full-screen preview" InputGestureText="F" Click="FullScreen_Click"/>
+                            <MenuItem Header="Reset layout" Click="ResetLayout_Click"/>
+                        </MenuItem>
+                        <MenuItem Header="_Playback" Style="{StaticResource TopMenuItem}">
+                            <MenuItem Header="Play / Pause" InputGestureText="Space" Click="Play_Click"/>
+                            <MenuItem Header="Back 5 seconds" InputGestureText="J" Click="Back5_Click"/>
+                            <MenuItem Header="Forward 5 seconds" InputGestureText="L" Click="Fwd5_Click"/>
+                            <MenuItem Header="Previous edit point" InputGestureText="Up" Click="PrevEdit_Click"/>
+                            <MenuItem Header="Next edit point" InputGestureText="Down" Click="NextEdit_Click"/>
+                            <MenuItem Header="Go to start" InputGestureText="Home" Click="GoStart_Click"/>
+                            <MenuItem Header="Go to end" InputGestureText="End" Click="GoEnd_Click"/>
+                            <Separator/>
+                            <MenuItem x:Name="LoopMenu" Header="Loop selection" InputGestureText="Ctrl+L" IsCheckable="True" Click="LoopMenu_Click"/>
+                        </MenuItem>
+                        <MenuItem Header="_Help" Style="{StaticResource TopMenuItem}">
+                            <MenuItem Header="Keyboard shortcuts" InputGestureText="F1" Click="Shortcuts_Click"/>
+                            <MenuItem Header="Open projects folder" Click="OpenRoot_Click"/>
+                            <Separator/>
+                            <MenuItem Header="About Sunrise" Click="About_Click"/>
+                        </MenuItem>
+                    </Menu>
+                </StackPanel>
+
+                <!-- project name + save state -->
+                <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                    <Button Style="{StaticResource GhostButton}" Click="Rename_Click" ToolTip="Rename (F2)" Height="26" Padding="8,0">
+                        <TextBlock x:Name="ProjectNameText" FontWeight="SemiBold" FontSize="12" MaxWidth="320" TextTrimming="CharacterEllipsis"/>
+                    </Button>
+                    <TextBlock x:Name="SaveIcon" Style="{StaticResource Icon}" Text="&#xE73E;" Foreground="{StaticResource Forest}" FontSize="11" Margin="4,0,5,0"/>
+                    <TextBlock x:Name="SaveStatusText" Text="Saved" Foreground="{StaticResource Muted}" FontSize="11" VerticalAlignment="Center"/>
+                </StackPanel>
+
+                <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                    <Button x:Name="UndoButton" Style="{StaticResource IconButton}" Content="&#xE7A7;" Click="Undo_Click" ToolTip="Undo (Ctrl+Z)"/>
+                    <Button x:Name="RedoButton" Style="{StaticResource IconButton}" Content="&#xE7A6;" Click="Redo_Click" ToolTip="Redo (Ctrl+Y)" Margin="0,0,8,0"/>
+                    <Button x:Name="ExportButton" Style="{StaticResource SunriseButton}" Click="Export_Click" ToolTip="Export (Ctrl+E)" Height="26" FontSize="12" Padding="12,0">
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource Icon}" Text="&#xEDE1;" FontSize="12" Margin="0,0,6,0"/>
+                            <TextBlock Text="Export"/>
+                        </StackPanel>
+                    </Button>
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <!-- settings panel background; declared before the preview so full screen covers it -->
+        <Border Grid.Row="1" Grid.Column="2" Background="{StaticResource Panel}"/>
+
+        <!-- ================= PREVIEW ================= -->
+        <Border x:Name="PreviewHost" Grid.Row="1" Background="#07090C" ClipToBounds="True"
+                MouseLeftButtonDown="Preview_MouseDown" MouseMove="Preview_MouseMove" MouseLeftButtonUp="Preview_MouseUp"
+                MouseRightButtonUp="Preview_RightClick">
+            <Grid x:Name="PreviewArea" Margin="10">
+                <Viewbox Stretch="Uniform">
+                    <Canvas x:Name="Stage" ClipToBounds="True">
+                        <Rectangle x:Name="BgRect" Visibility="Collapsed">
+                            <Rectangle.Fill>
+                                <LinearGradientBrush StartPoint="0,0" EndPoint="1,1">
+                                    <GradientStop Color="#4F46E5" Offset="0"/>
+                                    <GradientStop Color="#A855F7" Offset="1"/>
+                                </LinearGradientBrush>
+                            </Rectangle.Fill>
+                        </Rectangle>
+                        <Border x:Name="ShadowBox" Background="Black" Visibility="Collapsed">
+                            <Border.Effect>
+                                <DropShadowEffect BlurRadius="40" ShadowDepth="12" Direction="270" Opacity="0.45"/>
+                            </Border.Effect>
+                        </Border>
+                        <Canvas x:Name="VideoHost" ClipToBounds="True">
+                            <!-- Camera moves the video and the blur patches together; VideoSource is what the patches are grabbed from -->
+                            <Canvas x:Name="Camera">
+                                <Canvas x:Name="VideoSource">
+                                    <MediaElement x:Name="Media" LoadedBehavior="Manual" UnloadedBehavior="Manual"
+                                                  ScrubbingEnabled="True" Stretch="Fill" IsMuted="True"/>
+                                </Canvas>
+                                <Canvas x:Name="BlurLayer"/>
+                            </Canvas>
+                        </Canvas>
+                    </Canvas>
+                </Viewbox>
+                <Image x:Name="Overlay" IsHitTestVisible="False" Stretch="Fill"/>
+                <Canvas x:Name="RegionOverlay" IsHitTestVisible="False"/>
+            </Grid>
+        </Border>
+
+        <!-- ================= INSPECTOR ================= -->
+        <GridSplitter x:Name="InspectorSplitter" Grid.Row="1" Grid.Column="1" Style="{StaticResource PanelSplitter}" Width="5"
+                      HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Padding="2,0" ResizeDirection="Columns"
+                      ResizeBehavior="PreviousAndNext" Cursor="SizeWE" DragCompleted="Splitter_DragCompleted"
+                      ToolTip="Drag to resize · double-click to hide the settings panel (T)" MouseDoubleClick="InspectorSplitter_DoubleClick"/>
+        <ScrollViewer x:Name="InspectorHost" Grid.Row="1" Grid.Column="2" VerticalScrollBarVisibility="Auto">
+            <StackPanel x:Name="InspectorStack">
+                <!-- selected item -->
+                <Border x:Name="SelectionCard" Style="{StaticResource SectionCard}" BorderBrush="{StaticResource Accent}" BorderThickness="2,0,0,0" Background="#12FF8A3D" Visibility="Collapsed">
+                    <StackPanel>
+                        <DockPanel>
+                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE74D;" Click="Delete_Click" ToolTip="Delete (Del)" Width="24" Height="24"/>
+                            <TextBlock x:Name="SelectionTitle" Style="{StaticResource InspectorHeader}" Text="Zoom" VerticalAlignment="Center" Margin="0"/>
+                        </DockPanel>
+                        <StackPanel x:Name="ZoomLevelPanel">
+                            <DockPanel>
+                                <TextBlock x:Name="LevelValue" DockPanel.Dock="Right" Style="{StaticResource ValueText}"/>
+                                <TextBlock Style="{StaticResource FieldLabel}" Text="Zoom level"/>
+                            </DockPanel>
+                            <Slider x:Name="LevelSlider" Minimum="1.25" Maximum="3" TickFrequency="0.25" IsSnapToTickEnabled="True" ValueChanged="Level_Changed"/>
+                        </StackPanel>
+                        <StackPanel x:Name="BlurPanel" Visibility="Collapsed">
+                            <Border BorderBrush="{StaticResource PanelBorder}" BorderThickness="1" CornerRadius="{DynamicResource ControlCornerRadius}" Padding="1" Margin="0,8,0,0">
+                                <UniformGrid Columns="3">
+                                    <RadioButton x:Name="BlurStyleBlur" GroupName="blurstyle" Style="{StaticResource Segment}" Content="Blur" Click="BlurSetting_Changed"/>
+                                    <RadioButton x:Name="BlurStylePixel" GroupName="blurstyle" Style="{StaticResource Segment}" Content="Pixelate" Click="BlurSetting_Changed"/>
+                                    <RadioButton x:Name="BlurStyleSolid" GroupName="blurstyle" Style="{StaticResource Segment}" Content="Solid" Click="BlurSetting_Changed"
+                                                 ToolTip="A plain cover. Nothing underneath can be recovered."/>
+                                </UniformGrid>
+                            </Border>
+                            <StackPanel x:Name="RegionStrengthPanel">
+                                <DockPanel>
+                                    <TextBlock x:Name="RegionStrengthValue" DockPanel.Dock="Right" Style="{StaticResource ValueText}"/>
+                                    <TextBlock Style="{StaticResource FieldLabel}" Text="Intensity"/>
+                                </DockPanel>
+                                <Slider x:Name="RegionStrengthSlider" Minimum="0" Maximum="1" ValueChanged="BlurSetting_Changed" Tag="rstrength"/>
+                            </StackPanel>
+                            <DockPanel>
+                                <TextBlock x:Name="RegionFeatherValue" DockPanel.Dock="Right" Style="{StaticResource ValueText}"/>
+                                <TextBlock Style="{StaticResource FieldLabel}" Text="Soft edge"/>
+                            </DockPanel>
+                            <Slider x:Name="RegionFeatherSlider" Minimum="0" Maximum="1" ValueChanged="BlurSetting_Changed" Tag="rfeather"/>
+                            <Border BorderBrush="{StaticResource PanelBorder}" BorderThickness="1" CornerRadius="{DynamicResource ControlCornerRadius}" Padding="1" Margin="0,6,0,0">
+                                <UniformGrid Columns="2">
+                                    <RadioButton x:Name="RegionBoxRadio" GroupName="blurshape" Style="{StaticResource Segment}" Content="Box" Click="BlurSetting_Changed"/>
+                                    <RadioButton x:Name="RegionOvalRadio" GroupName="blurshape" Style="{StaticResource Segment}" Content="Oval" Click="BlurSetting_Changed"/>
+                                </UniformGrid>
+                            </Border>
+                            <CheckBox x:Name="RegionOutsideCheck" Content="Hide everything outside" Margin="0,8,0,0" Click="BlurSetting_Changed"
+                                      ToolTip="Spotlight: the box stays sharp and the rest of the screen is hidden."/>
+                            <StackPanel Orientation="Horizontal" Margin="-7,4,0,0">
+                                <Button Style="{StaticResource ToolButton}" Content="Whole video" Click="BlurWholeVideo_Click" ToolTip="Show this region from start to end"/>
+                                <Button Style="{StaticResource ToolButton}" Content="Duplicate" Click="DuplicateBlur_Click" ToolTip="Copy this region with the same settings"/>
+                            </StackPanel>
+                        </StackPanel>
+                        <TextBlock x:Name="SelectionHint" Foreground="{StaticResource Muted}" FontSize="12" TextWrapping="Wrap" Margin="0,6,0,0"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource SectionCard}">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource InspectorHeader}" Text="Camera &amp; motion"/>
+                        </StackPanel>
+                        <CheckBox x:Name="AutoZoomCheck" Content="Auto-zoom on clicks" Click="Setting_Changed"
+                                  ToolTip="Adds zooms around clusters of clicks. Your own Ctrl+Scroll zooms always win."/>
+                        <DockPanel>
+                            <TextBlock x:Name="SpeedValue" DockPanel.Dock="Right" Style="{StaticResource ValueText}"/>
+                            <TextBlock Style="{StaticResource FieldLabel}" Text="Animation speed"/>
+                        </DockPanel>
+                        <Slider x:Name="ZoomSpeedSlider" Minimum="0.5" Maximum="2" ValueChanged="Setting_Changed" Tag="speed"/>
+                        <DockPanel>
+                            <TextBlock x:Name="BlurValue" DockPanel.Dock="Right" Style="{StaticResource ValueText}"/>
+                            <TextBlock Style="{StaticResource FieldLabel}" Text="Motion blur"
+                                       ToolTip="Blurs fast camera moves and fast cursor moves, like a real camera shutter. Camera blur shows in the export."/>
+                        </DockPanel>
+                        <Slider x:Name="BlurSlider" Minimum="0" Maximum="1" ValueChanged="Setting_Changed" Tag="blur"/>
+                        <TextBlock Style="{StaticResource FieldLabel}" Text="When zoomed in, the camera..." Margin="0,8,0,4"/>
+                        <Border BorderBrush="{StaticResource PanelBorder}" BorderThickness="1" CornerRadius="{DynamicResource ControlCornerRadius}" Padding="1">
+                        <UniformGrid Columns="2">
+                            <RadioButton x:Name="CenteredRadio" GroupName="follow" Style="{StaticResource Segment}" Click="Setting_Changed" Content="Centre cursor"
+                                         ToolTip="Cursor tracking: the camera follows the cursor so it stays the focus point in the middle of the view."/>
+                            <RadioButton x:Name="EdgePanRadio" GroupName="follow" Style="{StaticResource Segment}" Click="Setting_Changed" Content="Pan at edges"
+                                         ToolTip="The camera holds still while you work and only moves when the cursor nears the edge of the view."/>
+                        </UniformGrid>
+                        </Border>
+                        <CheckBox x:Name="FollowCheck" Content="Always follow the cursor" Click="Setting_Changed" Margin="0,8,0,0"
+                                  ToolTip="Keeps a gentle zoom on the cursor everywhere, not only inside zoom blocks. Great for large or 4K screens."/>
+                        <StackPanel x:Name="FollowPanel">
+                            <DockPanel>
+                                <TextBlock x:Name="FollowValue" DockPanel.Dock="Right" Style="{StaticResource ValueText}"/>
+                                <TextBlock Style="{StaticResource FieldLabel}" Text="Follow zoom"/>
+                            </DockPanel>
+                            <Slider x:Name="FollowSlider" Minimum="1.1" Maximum="1.8" ValueChanged="Setting_Changed" Tag="follow"/>
+                        </StackPanel>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource SectionCard}">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource InspectorHeader}" Text="Cursor"/>
+                        </StackPanel>
+                        <CheckBox x:Name="ShowCursorCheck" Content="Show cursor" Click="Setting_Changed"/>
+                        <DockPanel>
+                            <TextBlock x:Name="SizeValue" DockPanel.Dock="Right" Style="{StaticResource ValueText}"/>
+                            <TextBlock Style="{StaticResource FieldLabel}" Text="Size"/>
+                        </DockPanel>
+                        <Slider x:Name="CursorSizeSlider" Minimum="0.8" Maximum="3" ValueChanged="Setting_Changed" Tag="size"/>
+                        <DockPanel>
+                            <TextBlock x:Name="SmoothValue" DockPanel.Dock="Right" Style="{StaticResource ValueText}"/>
+                            <TextBlock Style="{StaticResource FieldLabel}" Text="Smooth movement"/>
+                        </DockPanel>
+                        <Slider x:Name="SmoothingSlider" Minimum="0" Maximum="1" ValueChanged="Setting_Changed" Tag="smooth"/>
+                        <DockPanel>
+                            <TextBlock x:Name="TiltValue" DockPanel.Dock="Right" Style="{StaticResource ValueText}"/>
+                            <TextBlock Style="{StaticResource FieldLabel}" Text="Tilt with movement" ToolTip="The arrow leans slightly in the direction it moves, then settles."/>
+                        </DockPanel>
+                        <Slider x:Name="TiltSlider" Minimum="0" Maximum="1" ValueChanged="Setting_Changed" Tag="tilt"/>
+                        <CheckBox x:Name="HideIdleCheck" Content="Hide when idle" Click="Setting_Changed" Margin="0,6,0,0"/>
+                        <CheckBox x:Name="RipplesCheck" Content="Click ripples" Click="Setting_Changed"/>
+                        <CheckBox x:Name="ShortcutsCheck" Content="Show keyboard shortcuts" Click="Setting_Changed"/>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource SectionCard}">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource InspectorHeader}" Text="Background"/>
+                        </StackPanel>
+                        <ComboBox x:Name="FrameCombo" SelectionChanged="Setting_Changed">
+                            <ComboBoxItem Content="Full screen (best readability)"/>
+                            <ComboBoxItem Content="Framed: gradient + rounded corners"/>
+                        </ComboBox>
+                    </StackPanel>
+                </Border>
+
+                <Border Style="{StaticResource SectionCard}">
+                    <StackPanel>
+                        <StackPanel Orientation="Horizontal">
+                            <TextBlock Style="{StaticResource InspectorHeader}" Text="Audio"/>
+                        </StackPanel>
+
+                        <StackPanel x:Name="MicPanel">
+                            <DockPanel>
+                                <TextBlock x:Name="MicValue" DockPanel.Dock="Right" Style="{StaticResource ValueText}"/>
+                                <TextBlock Style="{StaticResource FieldLabel}" Text="Voice (microphone)"/>
+                            </DockPanel>
+                            <Slider x:Name="MicSlider" Minimum="0" Maximum="2" ValueChanged="Setting_Changed" Tag="mic"/>
+                            <CheckBox x:Name="CleanVoiceCheck" Content="Clean up voice (noise + loudness)" Click="Setting_Changed" Margin="0,4,0,0"
+                                      ToolTip="Applied in the export: removes hum and background noise and evens out loudness."/>
+                        </StackPanel>
+
+                        <StackPanel x:Name="SystemPanel">
+                            <DockPanel>
+                                <TextBlock x:Name="SystemValue" DockPanel.Dock="Right" Style="{StaticResource ValueText}"/>
+                                <TextBlock Style="{StaticResource FieldLabel}" Text="System audio"/>
+                            </DockPanel>
+                            <Slider x:Name="SystemSlider" Minimum="0" Maximum="2" ValueChanged="Setting_Changed" Tag="sys"/>
+                        </StackPanel>
+
+                        <DockPanel Margin="0,8,0,0">
+                            <TextBlock x:Name="ClickValue" DockPanel.Dock="Right" Style="{StaticResource ValueText}" Margin="0" VerticalAlignment="Center"/>
+                            <CheckBox x:Name="ClicksCheck" Content="Click sounds" Click="Setting_Changed"/>
+                        </DockPanel>
+                        <Slider x:Name="ClickSlider" Minimum="0" Maximum="1.5" ValueChanged="Setting_Changed" Tag="clk"/>
+                        <DockPanel Margin="0,4,0,0">
+                            <Button DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE768;" Margin="4,0,0,0"
+                                    Click="PreviewSound_Click" Tag="click" ToolTip="Listen"/>
+                            <ComboBox x:Name="ClickSoundCombo" SelectionChanged="SoundPick_Changed" Tag="click" ToolTip="Sound played on every click"/>
+                        </DockPanel>
+
+                        <DockPanel Margin="0,10,0,0">
+                            <TextBlock x:Name="WhooshValue" DockPanel.Dock="Right" Style="{StaticResource ValueText}" Margin="0" VerticalAlignment="Center"/>
+                            <CheckBox x:Name="WhooshCheck" Content="Whoosh on zooms" Click="Setting_Changed"/>
+                        </DockPanel>
+                        <Slider x:Name="WhooshSlider" Minimum="0" Maximum="1.5" ValueChanged="Setting_Changed" Tag="whs"/>
+                        <Grid x:Name="WhooshPickers" Margin="0,4,0,0">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="62"/>
+                                <ColumnDefinition Width="*"/>
+                                <ColumnDefinition Width="Auto"/>
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto"/>
+                                <RowDefinition Height="Auto"/>
+                            </Grid.RowDefinitions>
+                            <TextBlock Text="Zoom in" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+                            <ComboBox x:Name="ZoomInSoundCombo" Grid.Column="1" SelectionChanged="SoundPick_Changed" Tag="in"/>
+                            <Button Grid.Column="2" Style="{StaticResource IconButton}" Content="&#xE768;" Margin="4,0,0,0"
+                                    Click="PreviewSound_Click" Tag="in" ToolTip="Listen"/>
+                            <TextBlock Grid.Row="1" Text="Zoom out" Foreground="{StaticResource Muted}" VerticalAlignment="Center"/>
+                            <ComboBox x:Name="ZoomOutSoundCombo" Grid.Row="1" Grid.Column="1" SelectionChanged="SoundPick_Changed" Tag="out" Margin="0,6,0,0"/>
+                            <Button Grid.Row="1" Grid.Column="2" Style="{StaticResource IconButton}" Content="&#xE768;" Margin="4,6,0,0"
+                                    Click="PreviewSound_Click" Tag="out" ToolTip="Listen"/>
+                        </Grid>
+                        <Button Style="{StaticResource GhostButton}" HorizontalAlignment="Left" Margin="-8,6,0,0" Height="28" Padding="8,0" Click="SoundLibrary_Click"
+                                ToolTip="Add your own sounds, trim them, and manage the library">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource Icon}" Text="&#xE8D6;" Foreground="{StaticResource Accent}" Margin="0,0,8,0"/>
+                                <TextBlock Text="Sound library..." Foreground="{StaticResource Accent}"/>
+                            </StackPanel>
+                        </Button>
+
+                        <TextBlock Foreground="{StaticResource Muted}" FontSize="11" TextWrapping="Wrap" Margin="0,6,0,0"
+                                   Text="Every export also includes separate click and whoosh tracks and a timed cue sheet, so your editor can swap in their own sounds."/>
+                    </StackPanel>
+                </Border>
+            </StackPanel>
+        </ScrollViewer>
+
+        <!-- ================= TIMELINE AREA (transport + timeline), resizable ================= -->
+        <GridSplitter x:Name="TimelineSplitter" Grid.Row="2" Grid.ColumnSpan="3" Style="{StaticResource PanelSplitter}" Height="5"
+                      HorizontalAlignment="Stretch" VerticalAlignment="Stretch" Padding="0,2" ResizeDirection="Rows"
+                      ResizeBehavior="PreviousAndNext" Cursor="SizeNS" DragCompleted="Splitter_DragCompleted"
+                      ToolTip="Drag to make the timeline taller or shorter"/>
+        <DockPanel x:Name="TimelineArea" Grid.Row="3" Grid.ColumnSpan="3" Background="{StaticResource Panel}">
+        <Border DockPanel.Dock="Top" BorderBrush="{StaticResource PanelBorder}" BorderThickness="0,0,0,1">
+        <Grid Height="34" Margin="8,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+
+            <!-- tools -->
+            <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Style="{StaticResource ToolButton}" Click="Split_Click" ToolTip="Split the video at the playhead (S or Ctrl+B). Click a piece to select it.">
+                    <StackPanel Orientation="Horizontal">
+                        <Path Data="M6,0 V13 M1,3.5 L4,6.5 L1,9.5 M11,3.5 L8,6.5 L11,9.5" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}"
+                              StrokeThickness="1" StrokeStartLineCap="Round" StrokeEndLineCap="Round" StrokeLineJoin="Round" Width="12" Height="13" Margin="0,0,6,0" VerticalAlignment="Center"/>
+                        <TextBlock Text="Split"/>
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource ToolButton}" Click="AddZoom_Click" ToolTip="Add a zoom at the playhead (Z)">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource ToolIcon}" Text="&#xE71E;"/>
+                        <TextBlock Text="Zoom"/>
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource ToolButton}" Click="AddBlur_Click" ToolTip="Blur a region from the playhead (B)">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource ToolIcon}" Text="&#xE727;"/>
+                        <TextBlock Text="Blur"/>
+                    </StackPanel>
+                </Button>
+                <Button x:Name="CutButton" Style="{StaticResource ToolButton}" Click="Delete_Click" IsEnabled="False"
+                        ToolTip="Cut out the selected range, or delete the selected zoom (Del). Drag on the ruler to select a range.">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource ToolIcon}" Text="&#xE8C6;"/>
+                        <TextBlock x:Name="CutButtonText" Text="Cut"/>
+                    </StackPanel>
+                </Button>
+                <Rectangle Style="{StaticResource ToolDivider}"/>
+                <Button Style="{StaticResource ToolButton}" Click="TrimStart_Click" ToolTip="Start the video at the playhead (I)">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource ToolIcon}" Text="&#xE8BE;"/>
+                        <TextBlock Text="Start here"/>
+                    </StackPanel>
+                </Button>
+                <Button Style="{StaticResource ToolButton}" Click="TrimEnd_Click" ToolTip="End the video at the playhead (O)">
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock Style="{StaticResource ToolIcon}" Text="&#xE8BF;"/>
+                        <TextBlock Text="End here"/>
+                    </StackPanel>
+                </Button>
+            </StackPanel>
+
+            <!-- play controls: plain transport, same size as every other icon button -->
+            <StackPanel Grid.Column="1" Orientation="Horizontal" VerticalAlignment="Center">
+                <Button Style="{StaticResource IconButton}" Content="&#xE892;" Click="PrevEdit_Click" ToolTip="Previous edit point (Up)"/>
+                <Button x:Name="PlayButton" Style="{StaticResource IconButton}" Click="Play_Click" ToolTip="Play / Pause (Space)" Margin="2,0">
+                    <TextBlock x:Name="PlayIcon" Style="{StaticResource Icon}" Text="&#xE768;" FontSize="14"/>
+                </Button>
+                <Button Style="{StaticResource IconButton}" Content="&#xE893;" Click="NextEdit_Click" ToolTip="Next edit point (Down)"/>
+                <TextBlock x:Name="TimeText" VerticalAlignment="Center" Margin="10,0,0,0" FontSize="11.5" FontFamily="Cascadia Mono, Consolas"
+                           Text="0:00.00 / 0:00.00"/>
+            </StackPanel>
+
+            <!-- timeline zoom + view -->
+            <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
+                <ToggleButton x:Name="SnapToggle" Style="{StaticResource ToolToggle}" Click="SnapToggle_Click" Margin="0,0,4,0"
+                              ToolTip="Snapping (N): edges stick to the playhead, clicks and other edges. Hold Alt to do the opposite.">
+                    <Grid Width="13" Height="13">
+                        <Path Data="M1.5,1 V7 A5,5 0 0 0 11.5,7 V1 H8.5 V7 A2,2 0 0 1 4.5,7 V1 Z M1.5,3.5 H4.5 M8.5,3.5 H11.5"
+                              Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ToggleButton}}" StrokeThickness="1" StrokeLineJoin="Round"/>
+                    </Grid>
+                </ToggleButton>
+                <Button Style="{StaticResource IconButton}" Content="&#xE71F;" Click="TimelineOut_Click" ToolTip="Zoom timeline out (Ctrl+-)"/>
+                <Slider x:Name="TimelineZoomSlider" Width="96" Minimum="0" Maximum="1" VerticalAlignment="Center" Margin="2,0"
+                        ValueChanged="TimelineZoomSlider_Changed" ToolTip="Timeline zoom (Ctrl+scroll on the timeline, or stretch the scrollbar's ends)"/>
+                <Button Style="{StaticResource IconButton}" Content="&#xE8A3;" Click="TimelineIn_Click" ToolTip="Zoom timeline in (Ctrl+=)"/>
+                <Button Style="{StaticResource GhostButton}" Content="Fit" Click="TimelineFit_Click" ToolTip="Fit the whole video (Shift+Z)" Height="28" Padding="8,0"/>
+                <Rectangle Style="{StaticResource ToolDivider}"/>
+                <ToggleButton x:Name="InspectorToggle" Style="{StaticResource ToolToggle}" Click="InspectorToggle_Click"
+                              ToolTip="Show or hide the settings panel for a wide preview (T)">
+                    <TextBlock Style="{StaticResource Icon}" Text="&#xE90D;" FontSize="13"/>
+                </ToggleButton>
+                <Button Style="{StaticResource IconButton}" Content="&#xE740;" Click="FullScreen_Click" ToolTip="Full-screen preview (F). Esc to exit."/>
+                <Button Style="{StaticResource IconButton}" Content="&#xE765;" Click="Shortcuts_Click" ToolTip="Keyboard shortcuts (F1)"/>
+            </StackPanel>
+        </Grid>
+        </Border>
+
+        <local:TimelineView x:Name="Timeline" Margin="0,0,0,4"/>
+        </DockPanel>
+
+        <!-- ================= OVERLAYS ================= -->
+        <!-- export progress card -->
+        <Border x:Name="ExportCard" Grid.RowSpan="4" Grid.ColumnSpan="3" HorizontalAlignment="Right" VerticalAlignment="Top" Margin="0,46,8,0"
+                Width="340" CornerRadius="{DynamicResource OverlayCornerRadius}" Padding="14,12" Background="#1A212B" BorderBrush="{StaticResource PanelBorder}" BorderThickness="1"
+                Visibility="Collapsed">
+            <Border.Effect><DropShadowEffect BlurRadius="30" ShadowDepth="6" Opacity="0.5"/></Border.Effect>
+            <StackPanel>
+                <DockPanel>
+                    <Button x:Name="ExportCloseButton" DockPanel.Dock="Right" Style="{StaticResource IconButton}" Content="&#xE711;" Padding="6"
+                            Click="ExportClose_Click" Visibility="Collapsed"/>
+                    <TextBlock x:Name="ExportTitle" Text="Exporting..." FontWeight="SemiBold" FontSize="14" VerticalAlignment="Center"/>
+                </DockPanel>
+                <ProgressBar x:Name="ExportProgress" Height="6" Margin="0,12,0,0" Maximum="1"/>
+                <TextBlock x:Name="ExportStatus" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,8,0,0" TextWrapping="Wrap"/>
+                <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" Margin="0,12,0,0">
+                    <Button x:Name="ExportCancelButton" Style="{StaticResource OutlineButton}" Content="Cancel" Click="ExportCancel_Click"/>
+                    <Button x:Name="ExportRevealButton" Style="{StaticResource OutlineButton}" Content="Show in folder" Click="ExportReveal_Click"
+                            Visibility="Collapsed" Margin="0,0,8,0"/>
+                    <Button x:Name="ExportPlayButton" Style="{StaticResource SunriseButton}" Content="Play video" Click="ExportPlay_Click"
+                            Visibility="Collapsed" Padding="16,7"/>
+                </StackPanel>
+            </StackPanel>
+        </Border>
+
+        <!-- keyboard shortcuts sheet -->
+        <Border x:Name="ShortcutsOverlay" Grid.RowSpan="4" Grid.ColumnSpan="3" Background="#B3000000" Visibility="Collapsed"
+                MouseLeftButtonDown="ShortcutsOverlay_Click">
+            <Border HorizontalAlignment="Center" VerticalAlignment="Center" Width="640" CornerRadius="{DynamicResource OverlayCornerRadius}" Padding="24,20"
+                    Background="{StaticResource Panel}" BorderBrush="{StaticResource PanelBorder}" BorderThickness="1">
+                <StackPanel>
+                    <TextBlock Text="Keyboard shortcuts" FontSize="20" FontWeight="SemiBold" FontFamily="{StaticResource Display}" Margin="0,0,0,14"/>
+                    <Grid x:Name="ShortcutGrid"/>
+                    <TextBlock Text="Press Esc or click anywhere to close" Foreground="{StaticResource Muted}" FontSize="12" Margin="0,16,0,0"/>
+                </StackPanel>
+            </Border>
+        </Border>
+
+        <!-- toast -->
+        <Border x:Name="Toast" Grid.RowSpan="4" Grid.ColumnSpan="3" HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,190"
+                CornerRadius="{DynamicResource ControlCornerRadius}" Padding="14,8" Background="#202833" BorderBrush="{StaticResource PanelBorder}" BorderThickness="1"
+                Opacity="0" IsHitTestVisible="False">
+            <TextBlock x:Name="ToastText" Foreground="White"/>
+        </Border>
+    </Grid>
+</Window>

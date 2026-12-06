@@ -1,0 +1,306 @@
+<Application x:Class="Sunrise.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             ThemeMode="Dark">
+    <Application.Resources>
+        <!-- ===== Sunrise palette: night sky, sunrise, forest ===== -->
+        <Color x:Key="NightColor">#0D1117</Color>
+        <Color x:Key="SunriseA">#FFB547</Color>
+        <Color x:Key="SunriseB">#FF6A4D</Color>
+        <Color x:Key="ForestColor">#34D399</Color>
+
+        <SolidColorBrush x:Key="Bg" Color="#0D1117"/>
+        <SolidColorBrush x:Key="Panel" Color="#141A22"/>
+        <SolidColorBrush x:Key="PanelRaised" Color="#1A212B"/>
+        <SolidColorBrush x:Key="PanelBorder" Color="#252E3A"/>
+        <SolidColorBrush x:Key="Text" Color="#EEF2F7"/>
+        <SolidColorBrush x:Key="Muted" Color="#8C97A8"/>
+        <SolidColorBrush x:Key="Accent" Color="#FF8A3D"/>
+        <SolidColorBrush x:Key="Forest" Color="#34D399"/>
+        <SolidColorBrush x:Key="RecordRed" Color="#FF5A5F"/>
+        <LinearGradientBrush x:Key="Sunrise" StartPoint="0,0" EndPoint="1,1">
+            <GradientStop Color="{StaticResource SunriseA}" Offset="0"/>
+            <GradientStop Color="{StaticResource SunriseB}" Offset="1"/>
+        </LinearGradientBrush>
+
+        <!-- ===== Logo: the launcher scene (Views/SunriseArt.cs) zoomed in on the sun and cropped square.
+             Same shapes as installer/make-art.mjs, which renders the .ico from it. ===== -->
+        <DrawingImage x:Key="LogoImage">
+            <DrawingImage.Drawing>
+                <DrawingGroup>
+                    <DrawingGroup.ClipGeometry>
+                        <RectangleGeometry Rect="830,120,300,300" RadiusX="47" RadiusY="47"/>
+                    </DrawingGroup.ClipGeometry>
+                    <GeometryDrawing Geometry="M830,120 H1130 V420 H830 Z">
+                        <GeometryDrawing.Brush>
+                            <LinearGradientBrush MappingMode="Absolute" StartPoint="0,0" EndPoint="0,420">
+                                <GradientStop Color="#141B33" Offset="0"/>
+                                <GradientStop Color="#3A3160" Offset="0.45"/>
+                                <GradientStop Color="#C0606A" Offset="0.72"/>
+                                <GradientStop Color="#F59A63" Offset="0.9"/>
+                            </LinearGradientBrush>
+                        </GeometryDrawing.Brush>
+                    </GeometryDrawing>
+                    <GeometryDrawing>
+                        <GeometryDrawing.Geometry><EllipseGeometry Center="980,282" RadiusX="320" RadiusY="320"/></GeometryDrawing.Geometry>
+                        <GeometryDrawing.Brush>
+                            <RadialGradientBrush>
+                                <GradientStop Color="#66FFD59A" Offset="0"/>
+                                <GradientStop Color="#22FFB070" Offset="0.45"/>
+                                <GradientStop Color="#00FF9060" Offset="1"/>
+                            </RadialGradientBrush>
+                        </GeometryDrawing.Brush>
+                    </GeometryDrawing>
+                    <GeometryDrawing>
+                        <GeometryDrawing.Geometry><EllipseGeometry Center="980,282" RadiusX="75" RadiusY="75"/></GeometryDrawing.Geometry>
+                        <GeometryDrawing.Brush>
+                            <RadialGradientBrush>
+                                <GradientStop Color="#FFF6DC" Offset="0"/>
+                                <GradientStop Color="#FFD88A" Offset="0.6"/>
+                                <GradientStop Color="#FFB45A" Offset="1"/>
+                            </RadialGradientBrush>
+                        </GeometryDrawing.Brush>
+                    </GeometryDrawing>
+                    <GeometryDrawing Geometry="M0,292 C160,250 260,236 380,256 C480,272 560,214 680,210 C800,206 860,262 980,262 C1100,262 1180,212 1300,214 C1420,216 1500,254 1600,246 L1600,420 L0,420 Z">
+                        <GeometryDrawing.Brush>
+                            <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1"><GradientStop Color="#4E8C7C" Offset="0"/><GradientStop Color="#3A7063" Offset="1"/></LinearGradientBrush>
+                        </GeometryDrawing.Brush>
+                    </GeometryDrawing>
+                    <GeometryDrawing Geometry="M0,330 C120,300 220,284 340,300 C460,316 540,270 660,272 C800,274 880,318 1010,314 C1140,310 1220,276 1350,282 C1460,288 1540,308 1600,304 L1600,420 L0,420 Z">
+                        <GeometryDrawing.Brush>
+                            <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1"><GradientStop Color="#259C6B" Offset="0"/><GradientStop Color="#18684A" Offset="1"/></LinearGradientBrush>
+                        </GeometryDrawing.Brush>
+                    </GeometryDrawing>
+                    <GeometryDrawing Geometry="M0,366 C160,342 300,334 440,350 C580,366 700,338 840,340 C980,342 1080,364 1220,358 C1360,352 1480,340 1600,348 L1600,420 L0,420 Z">
+                        <GeometryDrawing.Brush>
+                            <LinearGradientBrush StartPoint="0.5,0" EndPoint="0.5,1"><GradientStop Color="#146246" Offset="0"/><GradientStop Color="#0E4130" Offset="1"/></LinearGradientBrush>
+                        </GeometryDrawing.Brush>
+                    </GeometryDrawing>
+                    <GeometryDrawing>
+                        <GeometryDrawing.Geometry><RectangleGeometry Rect="831.2,121.2,297.6,297.6" RadiusX="45.8" RadiusY="45.8"/></GeometryDrawing.Geometry>
+                        <GeometryDrawing.Pen><Pen Brush="#24FFFFFF" Thickness="2.4"/></GeometryDrawing.Pen>
+                    </GeometryDrawing>
+                </DrawingGroup>
+            </DrawingImage.Drawing>
+        </DrawingImage>
+
+        <!-- ===== Shape tokens. Roundness of controls, popups and panels. =====
+             The first three are the Fluent theme's own keys, so stock controls, menus and popups follow too.
+             Custom-drawn parts (timeline, trim view, recording bar, card thumbnails) set their own radius. -->
+        <CornerRadius x:Key="ControlCornerRadius">3</CornerRadius>
+        <CornerRadius x:Key="OverlayCornerRadius">4</CornerRadius>
+        <CornerRadius x:Key="PopupCornerRadius">4</CornerRadius>
+        <CornerRadius x:Key="ComboBoxDropDownButtonBackgroundCornerRadius">2</CornerRadius>
+        <CornerRadius x:Key="ChipRadius">2</CornerRadius>
+        <CornerRadius x:Key="SurfaceRadius">4</CornerRadius>
+
+        <!-- stock controls use the sunrise accent instead of the Windows blue -->
+        <SolidColorBrush x:Key="AccentButtonBackground" Color="#FF8A3D"/>
+        <SolidColorBrush x:Key="AccentButtonBackgroundPointerOver" Color="#FF8A3D"/>
+        <SolidColorBrush x:Key="AccentButtonBackgroundPressed" Color="#FF8A3D"/>
+        <SolidColorBrush x:Key="AccentFillColorDefaultBrush" Color="#FF8A3D"/>
+        <SolidColorBrush x:Key="AccentFillColorSecondaryBrush" Color="#FF8A3D"/>
+        <SolidColorBrush x:Key="AccentFillColorTertiaryBrush" Color="#FF8A3D"/>
+        <SolidColorBrush x:Key="AccentTextFillColorPrimaryBrush" Color="#FF8A3D"/>
+        <SolidColorBrush x:Key="AccentTextFillColorSecondaryBrush" Color="#FF8A3D"/>
+        <SolidColorBrush x:Key="AccentTextFillColorTertiaryBrush" Color="#FF8A3D"/>
+        <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillChecked" Color="#FF8A3D"/>
+        <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPointerOver" Color="#FF8A3D"/>
+        <SolidColorBrush x:Key="CheckBoxCheckBackgroundFillCheckedPressed" Color="#FF8A3D"/>
+        <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeChecked" Color="#FF8A3D"/>
+        <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPointerOver" Color="#FF8A3D"/>
+        <SolidColorBrush x:Key="CheckBoxCheckBackgroundStrokeCheckedPressed" Color="#FF8A3D"/>
+        <SolidColorBrush x:Key="ComboBoxBorderBrushFocused" Color="#FF8A3D"/>
+        <SolidColorBrush x:Key="ComboBoxItemPillFillBrush" Color="#FF8A3D"/>
+        <SolidColorBrush x:Key="ProgressBarForeground" Color="#FF8A3D"/>
+        <SolidColorBrush x:Key="TextControlFocusedBorderBrush" Color="#FF8A3D"/>
+
+        <SolidColorBrush x:Key="TextControlBorderBrushFocused" Color="#FF8A3D"/>
+        <SolidColorBrush x:Key="TextControlSelectionHighlightColor" Color="#FF8A3D"/>
+
+        <!-- slim slider: 2 px track, small thumb that stays inside the control -->
+        <Style x:Key="SliderFill" TargetType="RepeatButton">
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="IsTabStop" Value="False"/>
+            <Setter Property="Background" Value="#3A4656"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RepeatButton">
+                        <Border Background="Transparent">
+                            <Border Height="2" Background="{TemplateBinding Background}" VerticalAlignment="Center"/>
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+        <Style TargetType="Slider">
+            <Setter Property="Height" Value="22"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Slider">
+                        <Grid Background="{TemplateBinding Background}">
+                            <Track x:Name="PART_Track">
+                                <Track.DecreaseRepeatButton>
+                                    <RepeatButton Style="{StaticResource SliderFill}" Background="#FF8A3D" Command="Slider.DecreaseLarge"/>
+                                </Track.DecreaseRepeatButton>
+                                <Track.IncreaseRepeatButton>
+                                    <RepeatButton Style="{StaticResource SliderFill}" Command="Slider.IncreaseLarge"/>
+                                </Track.IncreaseRepeatButton>
+                                <Track.Thumb>
+                                    <Thumb Width="12" Height="12" Focusable="False">
+                                        <Thumb.Template>
+                                            <ControlTemplate TargetType="Thumb">
+                                                <Ellipse x:Name="Dot" Fill="#EEF2F7" Stroke="#FF8A3D" StrokeThickness="2"/>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Dot" Property="Fill" Value="#FFFFFF"/></Trigger>
+                                                    <Trigger Property="IsDragging" Value="True"><Setter TargetName="Dot" Property="Fill" Value="#FF8A3D"/></Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </Thumb.Template>
+                                    </Thumb>
+                                </Track.Thumb>
+                            </Track>
+                        </Grid>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsKeyboardFocused" Value="True"><Setter Property="Background" Value="#14FFFFFF"/></Trigger>
+                            <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.4"/></Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <FontFamily x:Key="Display">Segoe UI Variable Display, Segoe UI</FontFamily>
+        <FontFamily x:Key="Body">Segoe UI Variable Text, Segoe UI</FontFamily>
+        <FontFamily x:Key="Icons">Segoe Fluent Icons, Segoe MDL2 Assets</FontFamily>
+
+        <Style x:Key="Card" TargetType="Border">
+            <Setter Property="Background" Value="{StaticResource Panel}"/>
+            <Setter Property="BorderBrush" Value="{StaticResource PanelBorder}"/>
+            <Setter Property="BorderThickness" Value="1"/>
+            <Setter Property="CornerRadius" Value="{DynamicResource SurfaceRadius}"/>
+            <Setter Property="Padding" Value="14"/>
+        </Style>
+
+        <Style x:Key="SectionTitle" TargetType="TextBlock">
+            <Setter Property="FontSize" Value="11"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="Foreground" Value="{StaticResource Muted}"/>
+            <Setter Property="Margin" Value="0,18,0,8"/>
+        </Style>
+
+        <Style x:Key="Icon" TargetType="TextBlock">
+            <Setter Property="FontFamily" Value="{StaticResource Icons}"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="VerticalAlignment" Value="Center"/>
+        </Style>
+
+        <!-- Primary call to action: flat sunrise gradient -->
+        <Style x:Key="SunriseButton" TargetType="Button">
+            <Setter Property="Foreground" Value="#1A0F08"/>
+            <Setter Property="FontWeight" Value="SemiBold"/>
+            <Setter Property="FontSize" Value="13"/>
+            <Setter Property="Padding" Value="14,6"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" CornerRadius="{DynamicResource ControlCornerRadius}" Background="{StaticResource Sunrise}" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.92"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.85"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter TargetName="Bd" Property="Opacity" Value="0.4"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Segmented choice (radio buttons that look like one control) -->
+        <Style x:Key="ChoiceToggle" TargetType="RadioButton">
+            <Setter Property="Foreground" Value="{StaticResource Text}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Padding" Value="10,5"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="RadioButton">
+                        <Border x:Name="Bd" CornerRadius="{DynamicResource ControlCornerRadius}" Background="#0AFFFFFF" BorderBrush="{StaticResource PanelBorder}" BorderThickness="1"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#26FF8A3D"/>
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Quiet button: transparent until hovered (toolbars, transport) -->
+        <Style x:Key="GhostButton" TargetType="Button">
+            <Setter Property="Foreground" Value="{StaticResource Text}"/>
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Padding" Value="8,5"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" CornerRadius="{DynamicResource ControlCornerRadius}" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#1FFFFFFF"/>
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter TargetName="Bd" Property="Background" Value="#33FFFFFF"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.35"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Outlined secondary button -->
+        <Style x:Key="OutlineButton" TargetType="Button" BasedOn="{StaticResource GhostButton}">
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Bd" CornerRadius="{DynamicResource ControlCornerRadius}" Background="#0AFFFFFF" BorderBrush="{StaticResource PanelBorder}" BorderThickness="1"
+                                Padding="{TemplateBinding Padding}">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Bd" Property="BorderBrush" Value="{StaticResource Accent}"/>
+                                <Setter TargetName="Bd" Property="Background" Value="#14FF8A3D"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.35"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </Application.Resources>
+</Application>

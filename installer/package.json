@@ -1,0 +1,12 @@
+{
+  "name": "sunrise-installer-art",
+  "private": true,
+  "type": "module",
+  "description": "Renders the Sunrise app icon and installer artwork from vector art.",
+  "scripts": {
+    "art": "node make-art.mjs"
+  },
+  "devDependencies": {
+    "@resvg/resvg-js": "^2.6.2"
+  }
+}
